@@ -48,6 +48,9 @@
                                 <option id="com.ti.ccstudio.buildDefinitions.TMS470_TICLANG_5.1.compilerID.WALL.1016074756" superClass="com.ti.ccstudio.buildDefinitions.TMS470_TICLANG_5.1.compilerID.WALL" value="true" valueType="boolean"/>
                                 <option id="com.ti.ccstudio.buildDefinitions.TMS470_TICLANG_5.1.compilerID.DEFINE.6953556" superClass="com.ti.ccstudio.buildDefinitions.TMS470_TICLANG_5.1.compilerID.DEFINE" valueType="definedSymbols">
                                     <listOptionValue value="PART_TM4C1294NCPDT"/>
+                                    <listOptionValue value="DISABLEFLOAT16"/>
+                                    <listOptionValue value="__FPU_PRESENT=1"/>
+                                    <listOptionValue value="ARM_MATH_CM4"/>
                                 </option>
                                 <option id="com.ti.ccstudio.buildDefinitions.TMS470_TICLANG_5.1.compilerID.ENDIAN_NESS__BIG_LITTLE.738881206" superClass="com.ti.ccstudio.buildDefinitions.TMS470_TICLANG_5.1.compilerID.ENDIAN_NESS__BIG_LITTLE" value="com.ti.ccstudio.buildDefinitions.TMS470_TICLANG_5.1.compilerID.ENDIAN_NESS__BIG_LITTLE.MLITTLE_ENDIAN" valueType="enumerated"/>
                                 <option id="com.ti.ccstudio.buildDefinitions.TMS470_TICLANG_5.1.compilerID.GENERATE_DWARF_DEBUG.387699318" superClass="com.ti.ccstudio.buildDefinitions.TMS470_TICLANG_5.1.compilerID.GENERATE_DWARF_DEBUG" value="com.ti.ccstudio.buildDefinitions.TMS470_TICLANG_5.1.compilerID.GENERATE_DWARF_DEBUG._none" valueType="enumerated"/>
@@ -56,6 +59,9 @@
                                 </option>
                                 <option id="com.ti.ccstudio.buildDefinitions.TMS470_TICLANG_5.1.compilerID.INCLUDE_PATH.249009882" superClass="com.ti.ccstudio.buildDefinitions.TMS470_TICLANG_5.1.compilerID.INCLUDE_PATH" valueType="includePath">
                                     <listOptionValue value="C:/ti/TivaWare_C_Series-2.2.0.295"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/visualizer/CMSIS/DSP/PrivateInclude"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/visualizer/CMSIS/DSP/Include"/>
+                                    <listOptionValue value="${PROJECT_ROOT}/visualizer/CMSIS/Core/Include"/>
                                     <listOptionValue value="${PROJECT_ROOT}/visualizer/include"/>
                                 </option>
                             </tool>
@@ -109,6 +115,9 @@
                             </option>
                         </tool>
                     </fileInfo>
+                    <sourceEntries>
+                        <entry excluding="visualizer/CMSIS/DSP/Source/CommonTables/CommonTables.c|visualizer/CMSIS/DSP/Source/CommonTables/CommonTablesF16.c|visualizer/CMSIS/DSP/Source/TransformFunctions/TransformFunctionsF16.c|visualizer/CMSIS/DSP/Source/TransformFunctions/TransformFunctions.c|visualizer/CMSIS/DSP/Source/ComplexMathFunctions/ComplexMathFunctionsF16.c|visualizer/CMSIS/DSP/Source/ComplexMathFunctions/ComplexMathFunctions.c" flags="VALUE_WORKSPACE_PATH|RESOLVED" kind="sourcePath" name=""/>
+                    </sourceEntries>
                 </configuration>
             </storageModule>
             <storageModule moduleId="org.eclipse.cdt.core.externalSettings"/>
