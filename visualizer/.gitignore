@@ -1,0 +1,15 @@
+# CCS Build Output Folders
+Debug/
+Release/
+*.out
+*.obj
+*.map
+*.bin
+*.hex
+
+# CCS Workspace & Local Metadata
+.metadata/
+.launches/
+.settings/
+*.log
+macros.ini*
