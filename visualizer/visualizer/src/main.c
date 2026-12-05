@@ -21,7 +21,10 @@ int main(void) {
     st7789_init(ui32SysClock, 12000000U, 320U, 240U, 0U, 0U);
     st7789_clear_black();
 
-    adc_process(ui32SysClock);
+    adc_init(ui32SysClock);
+    while(1) {
+        adc_process();
+    }
 
     return 0;
 }

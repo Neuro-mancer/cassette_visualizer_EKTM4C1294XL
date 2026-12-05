@@ -39,6 +39,8 @@ volatile uint32_t g_ui32DMAErrCount = 0;
 volatile uint32_t g_ui32OverrunCount = 0;
 volatile uint32_t g_ui32BufISRCount = 0;
 
+static uint16_t prev_half = 0;
+
 static void rearm_primary_dma(void)
 {
     uDMAChannelTransferSet(UDMA_CHANNEL_ADC3 | UDMA_PRI_SELECT,
@@ -96,10 +98,8 @@ void adc_seq3_handler(void)
     }
 }
 
-void adc_process(uint32_t ui32SysClock)
+void adc_init(uint32_t ui32SysClock)
 {
-    uint16_t prev_half = 0;
-
     pui32BufferStatus[0] = FILLING;
     pui32BufferStatus[1] = FILLING;
 
@@ -184,54 +184,54 @@ void adc_process(uint32_t ui32SysClock)
     // Start sampling
     IntMasterEnable();
     TimerEnable(TIMER0_BASE, TIMER_A);
+}
 
-    while(1)
+void adc_process(void) {
+    
+    const volatile uint16_t *active_buf = 0;
+
+    if(pui32BufferStatus[0] == FULL)
     {
-        const volatile uint16_t *active_buf = 0;
+        active_buf = pui16ADCBuffer1;
+        pui32BufferStatus[0] = FILLING;
+    }
+    else if(pui32BufferStatus[1] == FULL)
+    {
+        active_buf = pui16ADCBuffer2;
+        pui32BufferStatus[1] = FILLING;
+    }
 
-        if(pui32BufferStatus[0] == FULL)
+    if(active_buf != 0)
+    {
+        uint16_t min_val = 4095u;
+        uint16_t max_val = 0u;
+
+        for(int i = 0; i < ADC_SAMPLE_BUF_SIZE; i++)
         {
-            active_buf = pui16ADCBuffer1;
-            pui32BufferStatus[0] = FILLING;
+            uint16_t s = active_buf[i] & 0x0FFFu;
+            if(s < min_val) min_val = s;
+            if(s > max_val) max_val = s;
         }
-        else if(pui32BufferStatus[1] == FULL)
+
+        uint16_t p2p = (max_val >= min_val) ? (uint16_t)(max_val - min_val) : 0u;
+        uint16_t half_size = (uint16_t)(p2p / 36u);
+        if(half_size > 115u) half_size = 115u;
+
+        uint16_t x = 160u;
+        uint16_t y = 120u;
+
+        if(half_size < prev_half)
         {
-            active_buf = pui16ADCBuffer2;
-            pui32BufferStatus[1] = FILLING;
+            st7789_fill_rect((uint16_t)(x - prev_half), (uint16_t)(y - prev_half),
+                             (uint16_t)(x + prev_half), (uint16_t)(y + prev_half),
+                             ST7789_BLACK);
         }
-
-        if(active_buf != 0)
+        if(half_size > 0u)
         {
-            uint16_t min_val = 4095u;
-            uint16_t max_val = 0u;
-
-            for(int i = 0; i < ADC_SAMPLE_BUF_SIZE; i++)
-            {
-                uint16_t s = active_buf[i] & 0x0FFFu;
-                if(s < min_val) min_val = s;
-                if(s > max_val) max_val = s;
-            }
-
-            uint16_t p2p = (max_val >= min_val) ? (uint16_t)(max_val - min_val) : 0u;
-            uint16_t half_size = (uint16_t)(p2p / 36u);
-            if(half_size > 115u) half_size = 115u;
-
-            uint16_t x = 160u;
-            uint16_t y = 120u;
-
-            if(half_size < prev_half)
-            {
-                st7789_fill_rect((uint16_t)(x - prev_half), (uint16_t)(y - prev_half),
-                                 (uint16_t)(x + prev_half), (uint16_t)(y + prev_half),
-                                 ST7789_BLACK);
-            }
-            if(half_size > 0u)
-            {
-                st7789_fill_rect((uint16_t)(x - half_size), (uint16_t)(y - half_size),
-                                 (uint16_t)(x + half_size), (uint16_t)(y + half_size),
-                                 ST7789_GREEN);
-            }
-            prev_half = half_size;
+            st7789_fill_rect((uint16_t)(x - half_size), (uint16_t)(y - half_size),
+                             (uint16_t)(x + half_size), (uint16_t)(y + half_size),
+                             ST7789_GREEN);
         }
+        prev_half = half_size;
     }
 }

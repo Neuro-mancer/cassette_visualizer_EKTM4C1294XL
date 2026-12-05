@@ -15,6 +15,7 @@ enum BUFFER_STATUS
 };
 
 void udma_error_handler(void);
-void adc_process(uint32_t ui32SysClock);
+void adc_init(uint32_t ui32SysClock);
+void adc_process(void);
 
 #endif
