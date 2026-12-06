@@ -29,6 +29,7 @@ extern void delayMs(uint32_t ui32SysClock, uint32_t ui32Ms);
 #define ST7789_YELLOW   0xFFE0u
 #define ST7789_CYAN     0x07FFu
 #define ST7789_MAGENTA  0xF81Fu
+#define ST7789_AMBER    0xFD40u
 
 void st7789_init(uint32_t sys_clk_hz, uint32_t spi_clk_hz,
                  uint16_t width, uint16_t height,

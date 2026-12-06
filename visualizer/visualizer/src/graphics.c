@@ -39,7 +39,14 @@ void InitScreenTimer(uint32_t ui32SysClock)
 void draw_spectrum_bars(const float32_t *magnitudes)
 {
     // Draw 32 bars across a 320px wide ST7789 screen (10px per bar)
-    // Mapping bins 1..127 linearly across 32 bars (4 bins per bar)
+    // Logarithmic bin boundaries covering bins 1..127 (up to 22.05 kHz)
+    static const uint8_t bin_starts[33] = {
+        1, 2, 3, 4, 5, 6, 7, 8,                 // Bars 0-7:   1 bin each  (172 Hz - 1.38 kHz)
+        9, 10, 12, 14, 16, 18, 20, 23,          // Bars 8-15:  1-3 bins    (1.55 kHz - 3.96 kHz)
+        26, 30, 34, 39, 44, 50, 56, 63,         // Bars 16-23: 4-7 bins    (4.48 kHz - 10.8 kHz)
+        70, 78, 86, 94, 102, 110, 118, 124, 128 // Bars 24-31: 4-8 bins    (12.0 kHz - 22.05 kHz)
+    };
+
     static uint16_t prev_heights[32] = {0};
 
     for (uint16_t bar = 0; bar < 32; bar++)
@@ -47,14 +54,11 @@ void draw_spectrum_bars(const float32_t *magnitudes)
         uint16_t x0 = bar * 10u;
         uint16_t x1 = x0 + 8u;
 
-        // Find the peak magnitude across the 4 bins assigned to this bar
-        uint16_t start_bin = (bar * 4u) + 1u;
+        // Find the peak magnitude across the logarithmic bin range for this bar
         float32_t peak_mag = 0.0f;
-
-        for (uint16_t b = 0; b < 4u; b++)
+        for (uint16_t idx = bin_starts[bar]; idx < bin_starts[bar + 1]; idx++)
         {
-            uint16_t idx = start_bin + b;
-            if (idx < 128u && magnitudes[idx] > peak_mag)
+            if (magnitudes[idx] > peak_mag)
             {
                 peak_mag = magnitudes[idx];
             }
@@ -79,7 +83,7 @@ void draw_spectrum_bars(const float32_t *magnitudes)
         {
             st7789_fill_rect(x0, 230u - h,
                              x1, 230u - prev_heights[bar],
-                             ST7789_GREEN);
+                             ST7789_AMBER);
         }
 
         prev_heights[bar] = h;
