@@ -39,7 +39,7 @@ void InitScreenTimer(uint32_t ui32SysClock)
 void draw_spectrum_bars(const float32_t *magnitudes)
 {
     // Draw 32 bars across a 320px wide ST7789 screen (10px per bar)
-    // Skipping bin 0 (DC offset) and plotting bins 1..32
+    // Mapping bins 1..127 linearly across 32 bars (4 bins per bar)
     static uint16_t prev_heights[32] = {0};
 
     for (uint16_t bar = 0; bar < 32; bar++)
@@ -47,8 +47,21 @@ void draw_spectrum_bars(const float32_t *magnitudes)
         uint16_t x0 = bar * 10u;
         uint16_t x1 = x0 + 8u;
 
+        // Find the peak magnitude across the 4 bins assigned to this bar
+        uint16_t start_bin = (bar * 4u) + 1u;
+        float32_t peak_mag = 0.0f;
+
+        for (uint16_t b = 0; b < 4u; b++)
+        {
+            uint16_t idx = start_bin + b;
+            if (idx < 128u && magnitudes[idx] > peak_mag)
+            {
+                peak_mag = magnitudes[idx];
+            }
+        }
+
         // Scale FFT magnitude to screen height (0..220 pixels)
-        uint16_t h = (uint16_t)(magnitudes[bar + 1] * 4.0f);
+        uint16_t h = (uint16_t)(peak_mag * 4.0f);
         if (h > 220u)
         {
             h = 220u;
@@ -72,3 +85,4 @@ void draw_spectrum_bars(const float32_t *magnitudes)
         prev_heights[bar] = h;
     }
 }
+
