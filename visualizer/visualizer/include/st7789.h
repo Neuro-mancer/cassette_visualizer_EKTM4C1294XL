@@ -39,4 +39,4 @@ void st7789_fill_rect(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint16
 void st7789_fill_screen(uint16_t rgb565);
 void st7789_clear_black(void);
 
-#endif /* ST7789_H_ */
+#endif

@@ -1,5 +1,6 @@
 #include <stdbool.h>
 #include <stdint.h>
+#include "arm_math.h"
 
 #include "adcdma.h"
 #include "inc/hw_ints.h"
@@ -11,10 +12,9 @@
 #include "driverlib/sysctl.h"
 #include "driverlib/timer.h"
 #include "driverlib/udma.h"
-#include "st7789.h"
 
-#if (ADC_SAMPLE_BUF_SIZE < 1) || (ADC_SAMPLE_BUF_SIZE > 1024)
-#error "ADC_SAMPLE_BUF_SIZE must be between 1 and 1024"
+#if (ADC_SAMPLE_BUF_SIZE != 256)
+#error "ADC_SAMPLE_BUF_SIZE must be 256 for arm_rfft_fast_init_256_f32"
 #endif
 
 #if defined(ewarm)
@@ -39,7 +39,14 @@ volatile uint32_t g_ui32DMAErrCount = 0;
 volatile uint32_t g_ui32OverrunCount = 0;
 volatile uint32_t g_ui32BufISRCount = 0;
 
-static uint16_t prev_half = 0;
+// CMSIS-DSP RFFT instance and working buffers
+static arm_rfft_fast_instance_f32 g_rfftInstance;
+static float32_t g_fftInput[ADC_SAMPLE_BUF_SIZE];
+static float32_t g_fftOutput[ADC_SAMPLE_BUF_SIZE];
+
+// Shared spectrum output for graphics.c
+float32_t g_fftMagnitudes[ADC_SAMPLE_BUF_SIZE / 2u];
+volatile bool g_newSpectrumReady = false;
 
 static void rearm_primary_dma(void)
 {
@@ -102,6 +109,9 @@ void adc_init(uint32_t ui32SysClock)
 {
     pui32BufferStatus[0] = FILLING;
     pui32BufferStatus[1] = FILLING;
+
+    // Initialize CMSIS-DSP 256-point RFFT instance once
+    arm_rfft_fast_init_256_f32(&g_rfftInstance);
 
     // Enable peripherals
     SysCtlPeripheralEnable(SYSCTL_PERIPH_ADC0);
@@ -170,6 +180,9 @@ void adc_init(uint32_t ui32SysClock)
     ADCSequenceDMAEnable(ADC0_BASE, 3);
 
     ADCIntEnableEx(ADC0_BASE, ADC_INT_DMA_SS3);
+
+    // Highest priority (0x00) so ADC DMA always preempts Timer1B screen updates (0xE0)
+    IntPrioritySet(INT_ADC0SS3, 0x00);
     IntEnable(INT_ADC0SS3);
 
     TimerConfigure(TIMER0_BASE,
@@ -186,52 +199,42 @@ void adc_init(uint32_t ui32SysClock)
     TimerEnable(TIMER0_BASE, TIMER_A);
 }
 
-void adc_process(void) {
-    
+void adc_process(void)
+{
     const volatile uint16_t *active_buf = 0;
+    uint8_t buf_index = 0;
 
     if(pui32BufferStatus[0] == FULL)
     {
         active_buf = pui16ADCBuffer1;
-        pui32BufferStatus[0] = FILLING;
+        buf_index = 0;
     }
     else if(pui32BufferStatus[1] == FULL)
     {
         active_buf = pui16ADCBuffer2;
-        pui32BufferStatus[1] = FILLING;
+        buf_index = 1;
     }
 
     if(active_buf != 0)
     {
-        uint16_t min_val = 4095u;
-        uint16_t max_val = 0u;
-
-        for(int i = 0; i < ADC_SAMPLE_BUF_SIZE; i++)
+        // 1. Copy 12-bit samples into float buffer & remove ~1.65V (2048) DC bias
+        for(uint32_t i = 0; i < ADC_SAMPLE_BUF_SIZE; i++)
         {
-            uint16_t s = active_buf[i] & 0x0FFFu;
-            if(s < min_val) min_val = s;
-            if(s > max_val) max_val = s;
+            uint16_t raw = active_buf[i] & 0x0FFFu;
+            g_fftInput[i] = ((float32_t)raw - 2048.0f) / 2048.0f;
         }
 
-        uint16_t p2p = (max_val >= min_val) ? (uint16_t)(max_val - min_val) : 0u;
-        uint16_t half_size = (uint16_t)(p2p / 36u);
-        if(half_size > 115u) half_size = 115u;
+        // 2. Release DMA buffer only AFTER copying is complete
+        pui32BufferStatus[buf_index] = FILLING;
 
-        uint16_t x = 160u;
-        uint16_t y = 120u;
+        // 3. Compute forward 256-point Real FFT (modifies g_fftInput in place)
+        arm_rfft_fast_f32(&g_rfftInstance, g_fftInput, g_fftOutput, 0);
 
-        if(half_size < prev_half)
-        {
-            st7789_fill_rect((uint16_t)(x - prev_half), (uint16_t)(y - prev_half),
-                             (uint16_t)(x + prev_half), (uint16_t)(y + prev_half),
-                             ST7789_BLACK);
-        }
-        if(half_size > 0u)
-        {
-            st7789_fill_rect((uint16_t)(x - half_size), (uint16_t)(y - half_size),
-                             (uint16_t)(x + half_size), (uint16_t)(y + half_size),
-                             ST7789_GREEN);
-        }
-        prev_half = half_size;
+        // 4. Clear packed Nyquist value in g_fftOutput[1] before calculating magnitudes
+        g_fftOutput[1] = 0.0f;
+        arm_cmplx_mag_f32(g_fftOutput, g_fftMagnitudes, ADC_SAMPLE_BUF_SIZE / 2u);
+
+        // 5. Notify graphics module that new spectrum bins are ready
+        g_newSpectrumReady = true;
     }
 }
